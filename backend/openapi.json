@@ -1,0 +1,221 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Tic-Tac-Toe AI API",
+        "version": "1.0.0",
+        "description": "REST API для игры в крестики-нолики против AI (LangGraph-based)."
+    },
+    "servers": [
+        {
+            "url": "http://localhost:3000"
+        }
+    ],
+    "paths": {
+        "/game": {
+            "post": {
+                "summary": "Создать новую игру",
+                "operationId": "createGame",
+                "responses": {
+                    "200": {
+                        "description": "Игра создана",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CreateGameResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/game/{id}": {
+            "get": {
+                "summary": "Получить состояние игры",
+                "operationId": "getGame",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Состояние игры",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GameState"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Игра не найдена",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/game/{id}/move": {
+            "post": {
+                "summary": "Сделать ход игрока (после этого AI делает свой ход)",
+                "operationId": "makeMove",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MoveRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Обновлённое состояние игры (после хода игрока и AI)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GameState"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный ход",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Игра не найдена",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Player": {
+                "type": "string",
+                "enum": [
+                    "X",
+                    "O"
+                ]
+            },
+            "Board": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "X",
+                        "O",
+                        ""
+                    ]
+                },
+                "minItems": 9,
+                "maxItems": 9
+            },
+            "GameState": {
+                "type": "object",
+                "properties": {
+                    "board": {
+                        "$ref": "#/components/schemas/Board"
+                    },
+                    "currentPlayer": {
+                        "$ref": "#/components/schemas/Player"
+                    },
+                    "winner": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Player"
+                            }
+                        ]
+                    },
+                    "isGameOver": {
+                        "type": "boolean"
+                    },
+                    "llmCalls": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "board",
+                    "currentPlayer"
+                ]
+            },
+            "CreateGameResponse": {
+                "type": "object",
+                "properties": {
+                    "gameId": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/GameState"
+                    }
+                },
+                "required": [
+                    "gameId",
+                    "state"
+                ]
+            },
+            "MoveRequest": {
+                "type": "object",
+                "properties": {
+                    "position": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                    }
+                },
+                "required": [
+                    "position"
+                ]
+            },
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "error": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "error"
+                ]
+            }
+        }
+    }
+}
