@@ -1,19 +1,9 @@
-import { configureStore } from '@reduxjs/toolkit';
-import createSagaMiddleware from 'redux-saga';
-import gameReducer from './gameSlice';
-import { rootSaga } from './gameSaga';
-
-const sagaMiddleware = createSagaMiddleware();
+import { configureStore } from '@reduxjs/toolkit'
+import gameReducer from './gameSlice'
 
 export const store = configureStore({
-  reducer: {
-    game: gameReducer,
-  },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({ thunk: false }).concat(sagaMiddleware),
-});
+  reducer: { game: gameReducer },
+})
 
-sagaMiddleware.run(rootSaga);
-
-export type RootState = ReturnType<typeof store.getState>;
-export type AppDispatch = typeof store.dispatch;
+export type RootState = ReturnType<typeof store.getState>
+export type AppDispatch = typeof store.dispatch

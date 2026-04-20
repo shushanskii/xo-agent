@@ -6,6 +6,7 @@ export enum Player {
 export type Game = {
     board: string[]
     currentPlayer: Player
+    reasoning?: string
 };
 
 const games = new Map<string, Game>();

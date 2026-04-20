@@ -35,7 +35,7 @@ function sendState(id: string, state: Game) {
 }
 
 wss.on("connection", (ws, req) => {
-  const url = new URL(req.url || "");
+  const url = new URL(req.url!, "http://localhost");
   const id = url.searchParams.get("id");
 
   if (!id) {
@@ -45,7 +45,6 @@ wss.on("connection", (ws, req) => {
 
   connections.set(id, ws);
 
-  // 👉 если игра уже есть — сразу отправляем state
   const state = getGame(id);
   if (state) {
     sendState(id, state);
@@ -65,8 +64,7 @@ app.post("/game", (req, res) => {
   const state: Game = newGame()
 
   saveGame(id, state);
-  sendState(id, state);
-  res.json({ id: id });
+  res.json({ id });
 });
 
 app.post("/game/:id/move", async (req, res) => {
@@ -108,11 +106,13 @@ const runAiMove = async (id: string) => {
   }
 
   try {
+    console.log('asking ai....')
     const aiState = await graph.invoke(state);
 
     state = {
-      ...aiState,
+      board: aiState.board,
       currentPlayer: Player.TIC,
+      reasoning: aiState.reasoning
     };
 
     saveGame(id, state);

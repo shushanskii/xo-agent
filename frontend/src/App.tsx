@@ -1,46 +1,116 @@
-import { useCallback } from 'react';
-import { Board } from './components/Board';
-import { StatusBar } from './components/StatusBar';
-import { useAppDispatch, useAppSelector } from './store/hooks';
-import { createGameRequest, makeMoveRequest, getWinningCells } from './store/gameSlice';
-import './App.css';
+import { useRef } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import type { RootState } from './store'
+import { setGameId, setGameState, setLoading, setError, reset } from './store/gameSlice'
 
-function App() {
-  const dispatch = useAppDispatch();
-  const { board, status, winner, error } = useAppSelector((s) => s.game);
+const WS_URL = 'ws://localhost:3002'
 
-  const winningCells = getWinningCells(board);
-  const isBoardDisabled = status !== 'playing';
+export default function App() {
+  const dispatch = useDispatch()
+  const { gameId, state, loading, error } = useSelector((s: RootState) => s.game)
+  const ws = useRef<WebSocket | null>(null)
 
-  const handleCellClick = useCallback(
-    (index: number) => {
-      dispatch(makeMoveRequest(index));
-    },
-    [dispatch],
-  );
+  async function createGame() {
+    dispatch(setLoading(true))
+    dispatch(setError(null))
+    
+    try {
+      const res = await fetch('/game', { method: 'POST' })
+      const data = await res.json()
 
-  const handleNewGame = useCallback(() => {
-    dispatch(createGameRequest());
-  }, [dispatch]);
+      console.log(data)
+
+      dispatch(setGameId(data.id))
+      dispatch(setGameState(data.state))
+      
+      ws.current = new WebSocket(`${WS_URL}?id=${data.id}`)
+      ws.current.onmessage = (event) => {
+        const response = JSON.parse(event.data)
+        dispatch(setGameState(response.payload))
+      }
+      ws.current.onerror = () => dispatch(setError('WebSocket error'))
+    } catch (e) {
+      dispatch(setError(String(e)))
+    } finally {
+      dispatch(setLoading(false))
+    }
+
+  }
+
+  async function makeMove(position: number) {
+    if (!gameId) return
+    dispatch(setLoading(true))
+    dispatch(setError(null))
+    try {
+      await fetch(`/game/${gameId}/move`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position }),
+      })
+    } catch (e) {
+      dispatch(setError(String(e)))
+    } finally {
+      dispatch(setLoading(false))
+    }
+  }
+
+  function newGame() {
+    ws.current?.close()
+    ws.current = null
+    dispatch(reset())
+  }
+
+  const board = (state?.board as (string | null)[]) ?? Array(9).fill(null)
 
   return (
-    <div className="app">
-      <h1 className="title">Крестики-нолики</h1>
+    <div style={{ fontFamily: 'monospace', padding: 24, maxWidth: 480 }}>
+      <h1 style={{ marginTop: 0 }}>Tic-Tac-Toe</h1>
 
-      <StatusBar status={status} winner={winner} error={error} />
+      {error && <p style={{ color: 'red' }}>Error: {error}</p>}
 
-      <Board
-        board={board}
-        onCellClick={handleCellClick}
-        disabled={isBoardDisabled}
-        winningCells={winningCells}
-      />
+      {!gameId ? (
+        <button onClick={createGame} disabled={loading} style={btnStyle}>
+          {loading ? 'Creating...' : 'Create Game'}
+        </button>
+      ) : (
+        <>
+          <p style={{ margin: '0 0 12px' }}>
+            Game ID: <code>{gameId}</code>
+          </p>
 
-      <button className="btn-new-game" onClick={handleNewGame} disabled={status === 'creating'}>
-        {status === 'creating' ? 'Создание…' : 'Новая игра'}
-      </button>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 80px)', gap: 4, marginBottom: 16 }}>
+            {board.map((cell, i) => (
+              <button
+                key={i}
+                onClick={() => makeMove(i)}
+                disabled={loading || !!cell}
+                style={{ ...cellStyle, opacity: loading ? 0.6 : 1 }}
+              >
+                {cell ?? ''}
+              </button>
+            ))}
+          </div>
+
+          <button onClick={newGame} style={btnStyle}>New Game</button>
+
+          <pre style={{ marginTop: 16, background: '#f4f4f4', padding: 12, borderRadius: 4, overflow: 'auto', width: '100%', height: '100px' }}>
+            {JSON.stringify(state?.reasoning, null, 2)}
+          </pre>
+        </>
+      )}
     </div>
-  );
+  )
 }
 
-export default App;
+const btnStyle: React.CSSProperties = {
+  padding: '8px 16px',
+  fontSize: 14,
+  cursor: 'pointer',
+}
+
+const cellStyle: React.CSSProperties = {
+  width: 80,
+  height: 80,
+  fontSize: 28,
+  cursor: 'pointer',
+}
