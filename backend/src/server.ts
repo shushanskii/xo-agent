@@ -1,64 +1,133 @@
-import express from 'express';
+import express from "express";
+import { WebSocketServer } from "ws";
+import crypto from "crypto";
 import { graph } from "./agent";
-import { createGame, getGame, saveGame } from "./game";
+import { Game, getGame, newGame, Player, saveGame } from "./game";
 
-const port = 3001;
+
+// ======================
+// Express
+// ======================
+
 const app = express();
-
 app.use(express.json());
 
-app.post("/game", (req, res) => {
-  const initialState = {
-    board: Array(9).fill(""),
-    currentPlayer: "X",
-    messages: [],
-    llmCalls: 0,
-  };
+// ======================
+// WebSocket
+// ======================
 
-  const id = createGame(initialState);
+const wss = new WebSocketServer({ host: '0.0.0.0', port: 3002 });
 
-  res.json({ gameId: id, state: initialState });
+const connections = new Map<string, any>();
+
+function sendState(id: string, state: Game) {
+  const ws = connections.get(id);
+  if (!ws || ws.readyState !== 1) {
+    return
+  }
+
+  ws.send(
+    JSON.stringify({
+      type: "state",
+      payload: state,
+    })
+  );
+}
+
+wss.on("connection", (ws, req) => {
+  const url = new URL(req.url || "");
+  const id = url.searchParams.get("id");
+
+  if (!id) {
+    ws.close();
+    return;
+  }
+
+  connections.set(id, ws);
+
+  // 👉 если игра уже есть — сразу отправляем state
+  const state = getGame(id);
+  if (state) {
+    sendState(id, state);
+  }
+
+  ws.on("close", () => {
+    connections.delete(id);
+  });
 });
 
+// ======================
+// REST API
+// ======================
+
+app.post("/game", (req, res) => {
+  const id = crypto.randomUUID();
+  const state: Game = newGame()
+
+  saveGame(id, state);
+  sendState(id, state);
+  res.json({ id: id });
+});
 
 app.post("/game/:id/move", async (req, res) => {
   const { id } = req.params;
   const { position } = req.body;
 
-  const state = getGame(id);
-
+  let state = getGame(id);
   if (!state) {
     return res.status(404).json({ error: "Game not found" });
   }
 
+  if (position < 0 || position > 8) {
+    return res.status(400).json({ error: "Invalid position" });
+  }
+
   if (state.board[position] !== "") {
-    return res.status(400).json({ error: "Invalid move" });
+    return res.status(400).json({ error: "Cell occupied" });
   }
 
   const newBoard = [...state.board];
   newBoard[position] = state.currentPlayer;
 
-  let newState = {
+  state = {
     ...state,
     board: newBoard,
-    currentPlayer: state.currentPlayer === "X" ? "O" : "X",
+    currentPlayer: Player.TAC,
   };
 
-  const isGameOver = !newBoard.includes("");
-
-  if (!isGameOver) {
-    newState = await graph.invoke(newState);
-
-    // после ИИ снова переключаем игрока
-    newState.currentPlayer =
-      newState.currentPlayer === "X" ? "O" : "X";
-  }
-
-  saveGame(id, newState);
-
-  res.json(newState.board);
+  saveGame(id, state);
+  sendState(id, state);
+  res.json({ ok: true });
+  runAiMove(id);
 });
 
-app.listen(port, '0.0.0.0', () => {
-  console.log(`Server listening at http://0.0.0.0:${port}`);
+const runAiMove = async (id: string) => {
+  let state = getGame(id);
+  if (!state) {
+    return
+  }
+
+  try {
+    const aiState = await graph.invoke(state);
+
+    state = {
+      ...aiState,
+      currentPlayer: Player.TIC,
+    };
+
+    saveGame(id, state);
+    sendState(id, state);
+
+  } catch (e) {
+    console.error("AI move failed:", e);
+  }
+}
+
+// ======================
+// Start server
+// ======================
+
+app.listen(3001, '0.0.0.0', () => {
+  console.log("REST API: http://localhost:3001");
+  console.log("WebSocket: ws://localhost:3002?id=...");
 });

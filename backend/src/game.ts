@@ -1,17 +1,30 @@
-type GameState = any;
+export enum Player {
+    TIC = 'X',
+    TAC = 'O'
+}
 
-const games = new Map<string, GameState>();
+export type Game = {
+    board: string[]
+    currentPlayer: Player
+};
 
-export function createGame(initialState: GameState) {
+const games = new Map<string, Game>();
+
+export const newGame = () => ({
+    board: Array(9).fill(""),
+    currentPlayer: Player.TIC,
+})
+
+export const createGame = (initialState: Game) => {
     const id = crypto.randomUUID();
     games.set(`${id}`, initialState);
     return id;
 }
 
-export function getGame(id: string) {
+export const getGame = (id: string) => {
     return games.get(id);
 }
 
-export function saveGame(id: string, state: GameState) {
+export const saveGame = (id: string, state: Game) => {
     games.set(id, state);
 }

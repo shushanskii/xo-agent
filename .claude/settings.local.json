@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm create *)",
+      "Bash(npm install *)",
+      "Bash(npm --workspace=backend run build)",
+      "Bash(npm --workspace=frontend run build)",
+      "Bash(git init *)",
+      "Bash(git -C /home/developer/workspace/bot add package.json .gitignore backend/ frontend/)",
+      "Bash(git -C /home/developer/workspace/bot status)",
+      "Bash(git -C /home/developer/workspace/bot add package-lock.json)",
+      "Bash(git -C /home/developer/workspace/bot commit -m ' *)",
+      "Bash(git -C /home/developer/workspace/bot add frontend/)"
+    ]
+  }
+}
