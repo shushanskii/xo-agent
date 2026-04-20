@@ -7,6 +7,7 @@ export type Game = {
     board: string[]
     currentPlayer: Player
     reasoning?: string
+    tokens?: number
 };
 
 const games = new Map<string, Game>();

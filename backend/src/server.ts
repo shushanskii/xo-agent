@@ -108,11 +108,12 @@ const runAiMove = async (id: string) => {
   try {
     console.log('asking ai....')
     const aiState = await graph.invoke(state);
-
+    console.log('ai has answer!')
     state = {
       board: aiState.board,
       currentPlayer: Player.TIC,
-      reasoning: aiState.reasoning
+      reasoning: aiState.reasoning,
+      tokens: aiState.tokens
     };
 
     saveGame(id, state);

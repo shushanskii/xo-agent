@@ -13,16 +13,14 @@ export default function App() {
   async function createGame() {
     dispatch(setLoading(true))
     dispatch(setError(null))
-    
+
     try {
       const res = await fetch('/game', { method: 'POST' })
       const data = await res.json()
 
-      console.log(data)
-
       dispatch(setGameId(data.id))
       dispatch(setGameState(data.state))
-      
+
       ws.current = new WebSocket(`${WS_URL}?id=${data.id}`)
       ws.current.onmessage = (event) => {
         const response = JSON.parse(event.data)
@@ -63,7 +61,7 @@ export default function App() {
   const board = (state?.board as (string | null)[]) ?? Array(9).fill(null)
 
   return (
-    <div style={{ fontFamily: 'monospace', padding: 24, maxWidth: 480 }}>
+    <div style={{ fontFamily: 'monospace', padding: 24 }}>
       <h1 style={{ marginTop: 0 }}>Tic-Tac-Toe</h1>
 
       {error && <p style={{ color: 'red' }}>Error: {error}</p>}
@@ -78,23 +76,30 @@ export default function App() {
             Game ID: <code>{gameId}</code>
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 80px)', gap: 4, marginBottom: 16 }}>
-            {board.map((cell, i) => (
-              <button
-                key={i}
-                onClick={() => makeMove(i)}
-                disabled={loading || !!cell}
-                style={{ ...cellStyle, opacity: loading ? 0.6 : 1 }}
-              >
-                {cell ?? ''}
-              </button>
-            ))}
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 80px)', gap: 4, marginBottom: 16 }}>
+              {board.map((cell, i) => (
+                <button
+                  key={i}
+                  onClick={() => makeMove(i)}
+                  disabled={loading || !!cell}
+                  style={{ ...cellStyle, opacity: loading ? 0.6 : 1 }}
+                >
+                  {cell ?? ''}
+                </button>
+              ))}
+            </div>
           </div>
 
           <button onClick={newGame} style={btnStyle}>New Game</button>
 
-          <pre style={{ marginTop: 16, background: '#f4f4f4', padding: 12, borderRadius: 4, overflow: 'auto', width: '100%', height: '100px' }}>
-            {JSON.stringify(state?.reasoning, null, 2)}
+          {state?.tokens && (
+            <pre>
+              Numbers of utilized tokens: {String(state?.tokens ?? '')}
+            </pre>
+          )}
+          <pre style={{ marginTop: 16, borderRadius: 4, overflow: 'auto', width: 'auto', height: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.5 }}>
+            {String(state?.reasoning ?? '')}
           </pre>
         </>
       )}

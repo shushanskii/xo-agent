@@ -5,6 +5,7 @@ interface GameState {
   gameId: string | null
   state: Record<string, unknown> | null
   reasoning?: string
+  tokens?: number
   loading: boolean
   error: string | null
 }

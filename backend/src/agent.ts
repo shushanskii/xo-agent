@@ -61,6 +61,9 @@ export const TicTacToeState = new StateSchema({
   reasoning: new ReducedValue(z.string(), {
     reducer: (_, next) => next,
   }),
+  tokens: new ReducedValue(z.number(), {
+    reducer: (current, next) => current + next,
+  }),
   messages: MessagesValue,
   llmCalls: new ReducedValue(
     z.number().default(0),
@@ -92,9 +95,6 @@ const toolNode: GraphNode<typeof TicTacToeState> = async (state) => {
   const lastMessage = state.messages[state.messages.length - 1];
 
   // @ts-ignore
-  // console.log(lastMessage.additional_kwargs.reasoning_content)
-
-  // @ts-ignore
   const toolCall = lastMessage.tool_calls?.[0];
 
   if (!toolCall) {
@@ -109,7 +109,9 @@ const toolNode: GraphNode<typeof TicTacToeState> = async (state) => {
 
   return {
     board: result,
-    reasoning: lastMessage.additional_kwargs.reasoning_content
+    reasoning: lastMessage.additional_kwargs.reasoning_content,
+    // @ts-ignore
+    tokens: lastMessage.response_metadata.tokenUsage.totalTokens
   };
 };
 
