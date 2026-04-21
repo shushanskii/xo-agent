@@ -4,7 +4,22 @@ import { tool } from "@langchain/core/tools";
 import { AIMessage, ToolMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 
-function renderBoard(board: string[]) {
+const WIN_PATTERNS = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+];
+
+const checkWinner = (board: string[]) => {
+  for (const [a, b, c] of WIN_PATTERNS) {
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+      return board[a];
+    }
+  }
+  return null;
+}
+
+const renderBoard = (board: string[]) => {
   const cells = board.map((v, i) => (v === "" ? i.toString() : v));
 
   return `
@@ -58,12 +73,10 @@ export const TicTacToeState = new StateSchema({
       reducer: (_, next) => next,
     }
   ),
-  reasoning: new ReducedValue(z.string(), {
-    reducer: (_, next) => next,
-  }),
-  tokens: new ReducedValue(z.number(), {
-    reducer: (current, next) => current + next,
-  }),
+  gameStatus: new ReducedValue(
+    z.enum(["ongoing", "win", "draw"]).default("ongoing"),
+    { reducer: (_, next) => next }
+  ),
   messages: MessagesValue,
   llmCalls: new ReducedValue(
     z.number().default(0),
@@ -93,13 +106,8 @@ const askLLM: GraphNode<typeof TicTacToeState> = async (state) => {
 // @ts-ignore
 const toolNode: GraphNode<typeof TicTacToeState> = async (state) => {
   const lastMessage = state.messages[state.messages.length - 1];
-
   // @ts-ignore
   const toolCall = lastMessage.tool_calls?.[0];
-
-  if (!toolCall) {
-    throw new Error("No tool call from LLM");
-  }
 
   const result = await makeMove.invoke({
     position: toolCall.args.position,
@@ -107,37 +115,84 @@ const toolNode: GraphNode<typeof TicTacToeState> = async (state) => {
     player: state.currentPlayer,
   });
 
+  let gameStatus = "ongoing";
+  const winner = checkWinner(state.board);
+
+  if (winner) {
+    gameStatus = "win"
+  }
+
+  if (!result.includes("")) {
+    return { gameStatus: "draw" };
+  }
+
   return {
     board: result,
-    reasoning: lastMessage.additional_kwargs.reasoning_content,
-    // @ts-ignore
-    tokens: lastMessage.response_metadata.tokenUsage.totalTokens
+    gameStatus,
   };
 };
 
 
-const shouldContinue: ConditionalEdgeRouter<typeof TicTacToeState, any> = (state) => {
+const shouldContinue: ConditionalEdgeRouter<typeof TicTacToeState, any> = (state, config) => {
   const lastMessage = state.messages[state.messages.length - 1];
 
   // Check if it's an AIMessage before accessing tool_calls
   if (!lastMessage || !AIMessage.isInstance(lastMessage)) {
-    return END;
+    //@ts-ignore
+    config.writer({ agent: "no last message" });
+    return "askLLM";
+  }
+
+  const toolCall = lastMessage.tool_calls?.[0];
+  const position = toolCall?.args.position
+
+  if (position < 0 || position > 8) {
+    //@ts-ignore
+    config.writer({ agent: "wrong position" });
+    return "askLLM";
+  }
+
+  if (state.board[position] !== "") {
+    //@ts-ignore
+    config.writer({ agent: "occupied position" });
+    return "askLLM";
   }
 
   // If the LLM makes a tool call, then perform an action
   if (lastMessage.tool_calls?.length) {
+    //@ts-ignore
+    config.writer({ agent: "apply move" });
     return "toolNode";
   }
 
-  // Otherwise, we stop (reply to the user)
   return END;
 };
+
+const shouldStart: ConditionalEdgeRouter<typeof TicTacToeState, any> = (state, config) => {
+  const winner = checkWinner(state.board);
+
+  if (winner) {
+    //@ts-ignore
+    config.writer({ agent: "there is a winner" });
+    return END
+  }
+
+  if (!state.board.includes("")) {
+    //@ts-ignore
+    config.writer({ agent: "there is a draw" });
+    return END
+  }
+
+  //@ts-ignore
+  config.writer({ agent: "there is ongoing" });
+  return "askLLM"
+}
 
 export const graph = new StateGraph(TicTacToeState)
   .addNode("askLLM", askLLM)
   .addNode("toolNode", toolNode)
-  .addEdge(START, "askLLM")
-  .addConditionalEdges("askLLM", shouldContinue, ["toolNode", END])
+  .addConditionalEdges(START, shouldStart, ["askLLM", END])
+  .addConditionalEdges("askLLM", shouldContinue, ["toolNode", "askLLM", END])
   .addEdge("toolNode", END)
   .compile();
 

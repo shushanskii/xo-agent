@@ -1,13 +1,13 @@
 import { useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { RootState } from './store'
-import { setGameId, setGameState, setLoading, setError, reset } from './store/gameSlice'
+import { setGameId, setGameState, setReasoning, setLoading, setError, reset, resetReasoning, setUsage, setAgentMessage } from './store/gameSlice'
 
-const WS_URL = 'ws://localhost:3002'
+const WS_URL = 'ws://192.168.0.103:3002'
 
 export default function App() {
   const dispatch = useDispatch()
-  const { gameId, state, loading, error } = useSelector((s: RootState) => s.game)
+  const { gameId, state, reasoning, usage, agentMessage, loading, error } = useSelector((s: RootState) => s.game)
   const ws = useRef<WebSocket | null>(null)
 
   async function createGame() {
@@ -23,8 +23,22 @@ export default function App() {
 
       ws.current = new WebSocket(`${WS_URL}?id=${data.id}`)
       ws.current.onmessage = (event) => {
-        const response = JSON.parse(event.data)
-        dispatch(setGameState(response.payload))
+        const { type, payload } = JSON.parse(event.data)
+
+        switch (type) {
+          case 'state':
+            dispatch(setGameState(payload))
+            break;
+          case 'reasoning':
+            dispatch(setReasoning(payload))
+            break;
+          case 'usage':
+            dispatch(setUsage(payload))
+            break;
+          case 'agent':
+            dispatch(setAgentMessage(payload))
+            break;
+        }
       }
       ws.current.onerror = () => dispatch(setError('WebSocket error'))
     } catch (e) {
@@ -39,6 +53,7 @@ export default function App() {
     if (!gameId) return
     dispatch(setLoading(true))
     dispatch(setError(null))
+    dispatch(resetReasoning())
     try {
       await fetch(`/game/${gameId}/move`, {
         method: 'POST',
@@ -75,6 +90,9 @@ export default function App() {
           <p style={{ margin: '0 0 12px' }}>
             Game ID: <code>{gameId}</code>
           </p>
+          <p style={{ margin: '0 0 12px' }}>
+            Numbers of utilized tokens: <code>{usage}</code>
+          </p>
 
           <div style={{ width: '100%', display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 80px)', gap: 4, marginBottom: 16 }}>
@@ -93,13 +111,13 @@ export default function App() {
 
           <button onClick={newGame} style={btnStyle}>New Game</button>
 
-          {state?.tokens && (
-            <pre>
-              Numbers of utilized tokens: {String(state?.tokens ?? '')}
-            </pre>
+          {agentMessage && (
+            <p style={{ marginTop: 16 }}>
+              Agent message: <code>{agentMessage}</code>
+            </p>
           )}
-          <pre style={{ marginTop: 16, borderRadius: 4, overflow: 'auto', width: 'auto', height: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.5 }}>
-            {String(state?.reasoning ?? '')}
+          <pre style={{ marginTop: 16, borderRadius: 4, overflow: 'auto', width: 'auto', height: 'auto', textAlign: 'left', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.5 }}>
+            {String(reasoning ?? '')}
           </pre>
         </>
       )}

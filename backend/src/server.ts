@@ -20,7 +20,7 @@ const wss = new WebSocketServer({ host: '0.0.0.0', port: 3002 });
 
 const connections = new Map<string, any>();
 
-function sendState(id: string, state: Game) {
+const sendMessage = (id: string, type: string, message: unknown) => {
   const ws = connections.get(id);
   if (!ws || ws.readyState !== 1) {
     return
@@ -28,8 +28,8 @@ function sendState(id: string, state: Game) {
 
   ws.send(
     JSON.stringify({
-      type: "state",
-      payload: state,
+      type,
+      payload: message,
     })
   );
 }
@@ -47,7 +47,7 @@ wss.on("connection", (ws, req) => {
 
   const state = getGame(id);
   if (state) {
-    sendState(id, state);
+    sendMessage(id, "state", state);
   }
 
   ws.on("close", () => {
@@ -76,14 +76,6 @@ app.post("/game/:id/move", async (req, res) => {
     return res.status(404).json({ error: "Game not found" });
   }
 
-  if (position < 0 || position > 8) {
-    return res.status(400).json({ error: "Invalid position" });
-  }
-
-  if (state.board[position] !== "") {
-    return res.status(400).json({ error: "Cell occupied" });
-  }
-
   const newBoard = [...state.board];
   newBoard[position] = state.currentPlayer;
 
@@ -94,7 +86,7 @@ app.post("/game/:id/move", async (req, res) => {
   };
 
   saveGame(id, state);
-  sendState(id, state);
+  sendMessage(id, "state", state);
   res.json({ ok: true });
   runAiMove(id);
 });
@@ -106,18 +98,42 @@ const runAiMove = async (id: string) => {
   }
 
   try {
-    console.log('asking ai....')
-    const aiState = await graph.invoke(state);
-    console.log('ai has answer!')
-    state = {
-      board: aiState.board,
-      currentPlayer: Player.TIC,
-      reasoning: aiState.reasoning,
-      tokens: aiState.tokens
-    };
+    for await (const [mode, chunk] of await graph.stream(
+      { ...state },
+      { streamMode: ["messages", "updates", "custom"] }
+    )) {
+      if (mode === "messages") {
+        const [message, metadata] = chunk
+        //@ts-ignore
+        if (message.response_metadata.usage.total_tokens) {
+          //@ts-ignore
+          sendMessage(id, "usage", message.response_metadata.usage.total_tokens);
+        }
+        if (message.additional_kwargs.reasoning_content) {
+          sendMessage(id, "reasoning", message.additional_kwargs.reasoning_content);
+        }
+      }
 
-    saveGame(id, state);
-    sendState(id, state);
+      if(mode === 'custom') {
+        sendMessage(id, "agent", chunk.agent);
+      }
+
+      if (mode === "updates" && chunk.toolNode) {
+        state = {
+          // @ts-ignore
+          board: chunk.toolNode.board,
+          currentPlayer: Player.TIC,
+          // @ts-ignore
+          reasoning: chunk.toolNode.reasoning,
+          // @ts-ignore
+          tokens: chunk.toolNode.tokens
+        };
+
+        // @ts-ignore
+        saveGame(id, state);
+        sendMessage(id, "state", state);
+      }
+    }
 
   } catch (e) {
     console.error("AI move failed:", e);
