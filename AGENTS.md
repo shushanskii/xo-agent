@@ -8,6 +8,35 @@ Frontend entry point: `frontend/src/main.tsx` → mounts React with Redux `Provi
 
 ---
 
+# Environment variables
+
+All URLs, API keys, ports, and other environment-specific values live exclusively in `.env` at the repo root. **Never hardcode these values in source files.**
+
+```
+.env          # real values — gitignored, never committed
+.env.example  # placeholder values — committed, kept in sync with .env
+```
+
+Current variables:
+
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `LLM_BASE_URL` | backend | LLM API base URL |
+| `LLM_API_KEY` | backend | LLM API key |
+| `BACKEND_REST_URL` | frontend | Vite proxy target for REST |
+| `BACKEND_WS_URL` | frontend | Vite proxy target for WebSocket |
+
+**Backend** reads `.env` via `dotenv` loaded at startup in `backend/src/index.ts`. Access values through `process.env.VAR_NAME`.
+
+**Frontend** reads `.env` via Vite's `loadEnv(mode, '../', '')` in `vite.config.ts` (the `'../'` points to the repo root). Values are used only in the config file — not exposed to browser code.
+
+When adding a new variable:
+1. Add it to `.env` with the real value.
+2. Add it to `.env.example` with a safe placeholder.
+3. Use it in code via `process.env.VAR_NAME` (backend) or the `env` object in `vite.config.ts` (frontend).
+
+---
+
 # Agent
 
 The agent is a LangGraph state machine located in `backend/src/agent/`. It controls the AI player in a Tic-Tac-Toe game.
@@ -397,6 +426,27 @@ Rules:
 - Components do not contain async logic, `fetch` calls, or direct WebSocket usage — delegate to sagas via dispatch.
 - Components read state exclusively through selectors (`useSelector(selectGame)`). No prop drilling of store data.
 - Dispatch actions using action creators from `store/actions/` — never dispatch raw `{ type: string }` objects.
+
+### Styles
+
+All styles are written with **styled-components**. Inline `style={{}}` props and plain CSS files are forbidden.
+
+Rules:
+- Define styled primitives at the bottom of the file, after the component function.
+- Name styled components as semantic elements, not visual descriptions: `InfoLine` not `GrayParagraph`, `Cell` not `SquareButton`.
+- When a styled component needs a prop that must not reach the DOM, prefix it with `$`: `$dimmed`, `$active`. This uses styled-components v6 transient props and prevents React warnings.
+- Shared styled primitives (e.g. a `Button` used in multiple components) go in a `components/ui/` directory, not duplicated across files.
+- Do not use `createGlobalStyle` inside individual components — only in `main.tsx` or a dedicated `GlobalStyle` file if needed.
+
+```ts
+// correct — semantic name, transient prop
+const Cell = styled.button<{ $dimmed: boolean }>`
+  opacity: ${({ $dimmed }) => ($dimmed ? 0.6 : 1)};
+`
+
+// wrong — inline style
+<button style={{ opacity: loading ? 0.6 : 1 }} />
+```
 
 ### Event handlers
 
