@@ -2,7 +2,9 @@
 
 The backend is split into three top-level modules: `agent`, `server`, and `game`. Each is a directory under `backend/src/` with its own layered structure and a public `index.ts`.
 
-Entry point: `backend/src/index.ts` → bootstraps the server.
+Backend entry point: `backend/src/index.ts` → bootstraps the server.
+
+Frontend entry point: `frontend/src/main.tsx` → mounts React with Redux `Provider`.
 
 ---
 
@@ -267,3 +269,151 @@ types  ←  store
 2. Initialise it in `newGame()` in `store/index.ts` if it has a default value.
 3. Update `server/ai` to populate the field from the agent's `toolNode` output if the agent produces it.
 4. Update `server/routes` or `server/websocket` if the field needs to be sent to the client.
+
+---
+
+# Frontend
+
+The frontend is a React + Redux application located in `frontend/src/`.
+
+## Directory structure
+
+```
+frontend/src/
+  store/
+    actions/      Semantic action constants and action creators
+    sagas/        redux-saga workers and watchers
+    selectors/    Reusable selector functions
+    gameSlice.ts  Redux slice — state shape and reducers
+    index.ts      Store setup with saga middleware
+  components/
+    Lobby/        Screen shown before a game starts
+    Game/         Screen shown during an active game
+    Board/        3×3 cell grid
+    GameInfo/     Game ID and token usage display
+    AgentLog/     Agent message and reasoning output
+  App.tsx         Root component — routes between Lobby and Game
+  main.tsx        Entry point — mounts React with Redux Provider
+```
+
+---
+
+## Actions
+
+Actions are defined in `store/actions/index.ts` as a `const` object (not `enum` — the project uses `erasableSyntaxOnly`) and typed action creator functions.
+
+```ts
+export const Game = {
+  CREATE: 'GAME_CREATE',
+  MOVE:   'GAME_MOVE',
+  RESET:  'GAME_RESET',
+} as const
+```
+
+Rules:
+- Use a `const` object with `as const` instead of TypeScript `enum` — enums are banned by `erasableSyntaxOnly`.
+- Name constants in `SCREAMING_SNAKE_CASE`, prefixed with the domain (`GAME_`, `USER_`, etc.).
+- Each action creator returns a plain object `{ type, payload? } as const`.
+- Export individual action type aliases (`GameMoveAction`, etc.) alongside the `GameAction` union so sagas can type their `action` argument precisely.
+- Every action must have a corresponding saga watcher (see Sagas).
+
+When adding a new action:
+1. Add the constant to the `Game` object.
+2. Write the action creator.
+3. Export its type alias.
+4. Add a watcher in `store/sagas/gameSaga.ts`.
+
+---
+
+## Sagas
+
+All async logic and side effects live in `store/sagas/`. Components never call `fetch`, create WebSockets, or perform async work directly.
+
+```
+store/sagas/
+  index.ts       rootSaga — combines all domain sagas with all()
+  gameSaga.ts    watchers and workers for game actions
+```
+
+Rules:
+- One worker saga per action. Name workers after the action: `createGameSaga`, `makeMoveSaga`, `resetGameSaga`.
+- Use `takeLatest` for actions where only the most recent invocation matters (CREATE, RESET). Use `takeEvery` for actions that must all be processed (MOVE).
+- Workers dispatch slice actions (`setLoading`, `setError`, etc.) via `put`. They never mutate state directly.
+- WebSocket connections are managed inside sagas using `eventChannel`. Use `race` between the channel watcher and the cancellation action (`Game.RESET`) to close the socket cleanly.
+- Workers read store state with `select`. Use `(s: any) => s.slice.field` to avoid circular imports between the saga and `store/index.ts`.
+- Loading and error state follow this pattern in every worker:
+  ```ts
+  yield put(setLoading(true))
+  yield put(setError(null))
+  try { ... } catch (e) { yield put(setError(String(e))) }
+  finally { yield put(setLoading(false)) }
+  ```
+
+When adding a new saga:
+1. Write the worker function in `gameSaga.ts`.
+2. Add `takeLatest` or `takeEvery` for it inside `gameSaga()`.
+3. Ensure the corresponding action exists in `store/actions/`.
+
+---
+
+## Selectors
+
+Selectors live in `store/selectors/index.ts` and are the only way components access store state.
+
+Rules:
+- Every `useSelector` call in a component must use a named selector — no inline `(s) => s.x` in components.
+- Selectors are plain functions `(state: RootState) => value`. No memoisation needed until a selector performs expensive derivation.
+- Import `RootState` from `store/index.ts`.
+
+When adding a new piece of derived state, add a selector here before wiring it into a component.
+
+---
+
+## Components
+
+Components live in `frontend/src/components/`. Each component is a directory with a single `index.tsx`.
+
+Rules:
+- One responsibility per component. If a component renders two unrelated sections, split it.
+- Components do not contain async logic, `fetch` calls, or direct WebSocket usage — delegate to sagas via dispatch.
+- Components read state exclusively through selectors (`useSelector(selectGame)`). No prop drilling of store data.
+- Dispatch actions using action creators from `store/actions/` — never dispatch raw `{ type: string }` objects.
+
+### Event handlers
+
+- Every event handler is a named arrow function defined inside the component body.
+- Naming convention: `handle` + event name — `handleClick`, `handleCellClick`, `handleSubmit`, etc.
+- When the handler needs a parameter (e.g. cell index), the arrow receives it: `const handleCellClick = (position: number) => dispatch(gameMove(position))`.
+- Pass the named function to the JSX prop, not an inline lambda: `onClick={handleClick}`, not `onClick={() => dispatch(...)}`.
+
+```ts
+const handleClick = () => dispatch(gameCreate())
+const handleCellClick = (position: number) => dispatch(gameMove(position))
+```
+
+---
+
+## Import dependency graph
+
+```
+store/actions  ←  store/sagas, components
+store/selectors  ←  components
+store/gameSlice  ←  store/sagas, store/selectors, store/index
+store/index  ←  App, main
+components  ←  App
+```
+
+- Components must not import from `store/sagas/` or `store/gameSlice` directly — only from `store/actions/` and `store/selectors/`.
+- Sagas must not import from `components/`.
+
+---
+
+## Adding a new feature (end-to-end example)
+
+1. Add the action constant and creator to `store/actions/index.ts`.
+2. Add the state field to `gameSlice.ts` if new data needs to be stored.
+3. Add the selector to `store/selectors/index.ts`.
+4. Write the saga worker and register the watcher in `store/sagas/gameSaga.ts`.
+5. Create the component in `components/` with a named arrow handler that dispatches the action.
+6. Wire the component into the appropriate parent (`Game` or `App`).
+7. Run `npx tsc --noEmit` from `frontend/` to verify there are no type errors.
