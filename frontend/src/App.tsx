@@ -1,10 +1,10 @@
 import { useDispatch, useSelector } from 'react-redux'
-import type { RootState } from './store'
 import { gameCreate, gameMove, gameReset } from './store/actions'
+import { selectGame } from './store/selectors'
 
 export default function App() {
   const dispatch = useDispatch()
-  const { gameId, state, reasoning, usage, agentMessage, loading, error } = useSelector((s: RootState) => s.game)
+  const { gameId, state, reasoning, usage, agentMessage, loading, error } = useSelector(selectGame)
 
   const board = (state?.board as (string | null)[]) ?? Array(9).fill(null)
 
