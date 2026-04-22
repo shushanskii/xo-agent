@@ -6,8 +6,12 @@ export default function Lobby() {
   const dispatch = useDispatch()
   const { loading } = useSelector(selectGame)
 
+  function handleClick() {
+    dispatch(gameCreate())
+  }
+
   return (
-    <button onClick={() => dispatch(gameCreate())} disabled={loading} style={btnStyle}>
+    <button onClick={handleClick} disabled={loading} style={btnStyle}>
       {loading ? 'Creating...' : 'Create Game'}
     </button>
   )

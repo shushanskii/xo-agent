@@ -7,11 +7,15 @@ import AgentLog from '../AgentLog'
 export default function Game() {
   const dispatch = useDispatch()
 
+  function handleClick() {
+    dispatch(gameReset())
+  }
+
   return (
     <>
       <GameInfo />
       <Board />
-      <button onClick={() => dispatch(gameReset())} style={btnStyle}>New Game</button>
+      <button onClick={handleClick} style={btnStyle}>New Game</button>
       <AgentLog />
     </>
   )
