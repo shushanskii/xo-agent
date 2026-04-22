@@ -1,77 +1,10 @@
-import { useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { RootState } from './store'
-import { setGameId, setGameState, setReasoning, setLoading, setError, reset, resetReasoning, setUsage, setAgentMessage } from './store/gameSlice'
-
-const WS_URL = 'ws://192.168.0.103:3002'
+import { gameCreate, gameMove, gameReset } from './store/actions'
 
 export default function App() {
   const dispatch = useDispatch()
   const { gameId, state, reasoning, usage, agentMessage, loading, error } = useSelector((s: RootState) => s.game)
-  const ws = useRef<WebSocket | null>(null)
-
-  async function createGame() {
-    dispatch(setLoading(true))
-    dispatch(setError(null))
-
-    try {
-      const res = await fetch('/game', { method: 'POST' })
-      const data = await res.json()
-
-      dispatch(setGameId(data.id))
-      dispatch(setGameState(data.state))
-
-      ws.current = new WebSocket(`${WS_URL}?id=${data.id}`)
-      ws.current.onmessage = (event) => {
-        const { type, payload } = JSON.parse(event.data)
-
-        switch (type) {
-          case 'state':
-            dispatch(setGameState(payload))
-            break;
-          case 'reasoning':
-            dispatch(setReasoning(payload))
-            break;
-          case 'usage':
-            dispatch(setUsage(payload))
-            break;
-          case 'agent':
-            dispatch(setAgentMessage(payload))
-            break;
-        }
-      }
-      ws.current.onerror = () => dispatch(setError('WebSocket error'))
-    } catch (e) {
-      dispatch(setError(String(e)))
-    } finally {
-      dispatch(setLoading(false))
-    }
-
-  }
-
-  async function makeMove(position: number) {
-    if (!gameId) return
-    dispatch(setLoading(true))
-    dispatch(setError(null))
-    dispatch(resetReasoning())
-    try {
-      await fetch(`/game/${gameId}/move`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ position }),
-      })
-    } catch (e) {
-      dispatch(setError(String(e)))
-    } finally {
-      dispatch(setLoading(false))
-    }
-  }
-
-  function newGame() {
-    ws.current?.close()
-    ws.current = null
-    dispatch(reset())
-  }
 
   const board = (state?.board as (string | null)[]) ?? Array(9).fill(null)
 
@@ -82,7 +15,7 @@ export default function App() {
       {error && <p style={{ color: 'red' }}>Error: {error}</p>}
 
       {!gameId ? (
-        <button onClick={createGame} disabled={loading} style={btnStyle}>
+        <button onClick={() => dispatch(gameCreate())} disabled={loading} style={btnStyle}>
           {loading ? 'Creating...' : 'Create Game'}
         </button>
       ) : (
@@ -99,7 +32,7 @@ export default function App() {
               {board.map((cell, i) => (
                 <button
                   key={i}
-                  onClick={() => makeMove(i)}
+                  onClick={() => dispatch(gameMove(i))}
                   disabled={loading || !!cell}
                   style={{ ...cellStyle, opacity: loading ? 0.6 : 1 }}
                 >
@@ -109,7 +42,7 @@ export default function App() {
             </div>
           </div>
 
-          <button onClick={newGame} style={btnStyle}>New Game</button>
+          <button onClick={() => dispatch(gameReset())} style={btnStyle}>New Game</button>
 
           {agentMessage && (
             <p style={{ marginTop: 16 }}>
