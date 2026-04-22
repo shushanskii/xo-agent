@@ -8,11 +8,10 @@ import {
   setLoading, setError, reset, resetReasoning,
 } from '../gameSlice'
 
-const WS_URL = 'ws://192.168.0.103:3002'
-
 function createWsChannel(gameId: string): EventChannel<{ type: string; payload: unknown }> {
   return eventChannel((emit) => {
-    const ws = new WebSocket(`${WS_URL}?id=${gameId}`)
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws?id=${gameId}`)
     ws.onmessage = (event) => emit(JSON.parse(event.data))
     ws.onerror = () => emit({ type: 'error', payload: 'WebSocket error' })
     return () => ws.close()

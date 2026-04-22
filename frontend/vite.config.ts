@@ -8,6 +8,10 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/game': 'http://192.168.0.103:3001',
+      '/ws': {
+        target: 'ws://192.168.0.103:3002',
+        ws: true,
+      },
     },
   },
 })
