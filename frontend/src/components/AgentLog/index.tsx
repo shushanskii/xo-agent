@@ -1,5 +1,21 @@
 import { useSelector } from 'react-redux'
+import styled from 'styled-components'
 import { selectGame } from '../../store/selectors'
+
+const AgentMessage = styled.p`
+  margin-top: 16px;
+`
+
+const ReasoningBlock = styled.pre`
+  margin-top: 16px;
+  border-radius: 4px;
+  overflow: auto;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.5;
+`
 
 export default function AgentLog() {
   const { agentMessage, reasoning } = useSelector(selectGame)
@@ -7,13 +23,9 @@ export default function AgentLog() {
   return (
     <>
       {agentMessage && (
-        <p style={{ marginTop: 16 }}>
-          Agent message: <code>{agentMessage}</code>
-        </p>
+        <AgentMessage>Agent message: <code>{agentMessage}</code></AgentMessage>
       )}
-      <pre style={{ marginTop: 16, borderRadius: 4, overflow: 'auto', width: 'auto', height: 'auto', textAlign: 'left', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 13, lineHeight: 1.5 }}>
-        {String(reasoning ?? '')}
-      </pre>
+      <ReasoningBlock>{String(reasoning ?? '')}</ReasoningBlock>
     </>
   )
 }

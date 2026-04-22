@@ -1,8 +1,15 @@
 import { useDispatch } from 'react-redux'
+import styled from 'styled-components'
 import { gameReset } from '../../store/actions'
 import GameInfo from '../GameInfo'
 import Board from '../Board'
 import AgentLog from '../AgentLog'
+
+const Button = styled.button`
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+`
 
 export default function Game() {
   const dispatch = useDispatch()
@@ -13,14 +20,8 @@ export default function Game() {
     <>
       <GameInfo />
       <Board />
-      <button onClick={handleClick} style={btnStyle}>New Game</button>
+      <Button onClick={handleClick}>New Game</Button>
       <AgentLog />
     </>
   )
-}
-
-const btnStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  fontSize: 14,
-  cursor: 'pointer',
 }

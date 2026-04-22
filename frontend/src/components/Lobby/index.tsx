@@ -1,6 +1,13 @@
 import { useDispatch, useSelector } from 'react-redux'
+import styled from 'styled-components'
 import { gameCreate } from '../../store/actions'
 import { selectGame } from '../../store/selectors'
+
+const Button = styled.button`
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+`
 
 export default function Lobby() {
   const dispatch = useDispatch()
@@ -9,14 +16,8 @@ export default function Lobby() {
   const handleClick = () => dispatch(gameCreate())
 
   return (
-    <button onClick={handleClick} disabled={loading} style={btnStyle}>
+    <Button onClick={handleClick} disabled={loading}>
       {loading ? 'Creating...' : 'Create Game'}
-    </button>
+    </Button>
   )
-}
-
-const btnStyle: React.CSSProperties = {
-  padding: '8px 16px',
-  fontSize: 14,
-  cursor: 'pointer',
 }
