@@ -164,6 +164,7 @@ When a new node needs to send data to the client in real time, use `config.write
 6. Register the node and edges in `graph/index.ts`.
 7. Update `agent/index.ts` if new exports are needed by `server/ai`.
 8. Run `npx tsc --noEmit` from `backend/` to verify there are no type errors.
+9. Update `README.md` — add the new capability to the Features section.
 
 ---
 
@@ -258,6 +259,7 @@ When adding a new message type: send it via `sendMessage(id, type, payload)` in 
 2. If the endpoint triggers agent work, call `runAiMove` from `ai/`.
 3. If it needs to push a new WS event, add the type in `websocket/` and call `sendMessage`.
 4. If it reads or writes game state, use functions from `game/store`.
+5. Update `README.md` — add the new capability to the Features section.
 
 ---
 
@@ -496,3 +498,4 @@ main → store/index
 5. Create the component in `components/` with a named arrow handler that dispatches the action.
 6. Wire the component into the appropriate parent (`Game` or `App`).
 7. Run `npx tsc --noEmit` from `frontend/` to verify there are no type errors.
+8. Update `README.md` — add the new capability to the Features section.
