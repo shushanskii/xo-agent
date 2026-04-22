@@ -8,9 +8,7 @@ export default function Board() {
 
   const board = (state?.board as (string | null)[]) ?? Array(9).fill(null)
 
-  function handleCellClick(position: number) {
-    dispatch(gameMove(position))
-  }
+  const handleCellClick = (position: number) => dispatch(gameMove(position))
 
   return (
     <div style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>

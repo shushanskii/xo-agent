@@ -7,9 +7,7 @@ import AgentLog from '../AgentLog'
 export default function Game() {
   const dispatch = useDispatch()
 
-  function handleClick() {
-    dispatch(gameReset())
-  }
+  const handleClick = () => dispatch(gameReset())
 
   return (
     <>
