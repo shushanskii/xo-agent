@@ -104,14 +104,14 @@ Public API consumed by `server/ai`.
 ## Import dependency graph
 
 ```
-utils  ←  tools  ←  model  ←  nodes  ←  graph
-                              edges  ←  graph
-state  ←  nodes, edges, graph
+graph → nodes → model → tools → utils
+graph → edges → utils
+nodes → state
+edges → state
+graph → state
 ```
 
-- Arrows point in the direction of the import.
-- Circular imports are forbidden.
-- Only `server/ai` imports from `agent/index.ts`.
+`A → B` means A imports B. Circular imports are forbidden. Only `server/ai` imports from `agent/index.ts`.
 
 ## Streaming to the client
 
@@ -198,14 +198,30 @@ Entry point logic: calls `setupWebSocket()`, imports `routes/` (side effect), th
 ## Import dependency graph
 
 ```
-app  ←  routes
-websocket  ←  ai, routes
-game  ←  ai, routes
-agent  ←  ai
+routes → app
+routes → websocket
+routes → game
+ai → websocket
+ai → game
+ai → agent
 ```
 
-- `routes/` and `ai/` are the only consumers of `websocket/sendMessage`.
-- `server/index.ts` imports `app/` and `websocket/` (for `setupWebSocket`) and `routes/` (side effect).
+`A → B` means A imports B. `routes/` and `ai/` are the only consumers of `websocket/sendMessage`. `server/index.ts` imports `app/` and `websocket/` (for `setupWebSocket`) and `routes/` (side effect).
+
+## WebSocket protocol
+
+Connection: `ws://HOST:3002?id=GAME_ID`. On connect the server immediately pushes the current game state if it exists.
+
+All messages follow the envelope `{ type: string, payload: unknown }`.
+
+| `type` | `payload` | Sent when |
+|--------|-----------|-----------|
+| `state` | `Game` object | Board changes after a move |
+| `usage` | `number` (total tokens) | LLM responds with token count |
+| `reasoning` | `string` chunk | LLM streams reasoning content |
+| `agent` | `string` | Edge routing decision fires |
+
+When adding a new message type: send it via `sendMessage(id, type, payload)` in `server/ai`, handle it in `store/sagas/gameSaga.ts` inside `watchWsChannel`, and dispatch the corresponding slice action.
 
 ## Adding a new REST endpoint
 
@@ -257,11 +273,14 @@ Re-exports `Player`, `Game`, and all store functions. Consumers import from `gam
 ## Import dependency graph
 
 ```
-types  ←  store
+store → types
 ```
 
-- `server/routes` and `server/ai` import from `game/index.ts`.
-- `agent/` must not import from `game/` — agent state is self-contained in `agent/state`.
+`A → B` means A imports B. `server/routes` and `server/ai` import from `game/index.ts`. `agent/` must not import from `game/` — agent state is self-contained in `agent/state`.
+
+## Note on TypeScript enums
+
+The backend tsconfig does **not** set `erasableSyntaxOnly`, so TypeScript `enum` is allowed here. `Player` in `game/types/` is a real enum. Do not replace it with a `const` object unless the tsconfig changes.
 
 ## Adding a new game field
 
@@ -393,18 +412,28 @@ const handleCellClick = (position: number) => dispatch(gameMove(position))
 
 ---
 
+## TypeScript constraints
+
+The frontend `tsconfig.app.json` enables two strict flags that affect how you write imports:
+
+- **`erasableSyntaxOnly`** — TypeScript `enum` is forbidden because it emits runtime code. Use a `const` object with `as const` instead (see Actions section).
+- **`verbatimModuleSyntax`** — Type-only imports must use `import type`. If you import only a type, write `import type { Foo } from './foo'`. Mixing value and type imports in one statement is fine: `import { value, type Foo } from './foo'`.
+
 ## Import dependency graph
 
 ```
-store/actions  ←  store/sagas, components
-store/selectors  ←  components
-store/gameSlice  ←  store/sagas, store/selectors, store/index
-store/index  ←  App, main
-components  ←  App
+store/sagas → store/actions
+store/sagas → store/gameSlice
+components → store/actions
+components → store/selectors
+store/selectors → store/index
+store/index → store/gameSlice
+App → components
+App → store/selectors
+main → store/index
 ```
 
-- Components must not import from `store/sagas/` or `store/gameSlice` directly — only from `store/actions/` and `store/selectors/`.
-- Sagas must not import from `components/`.
+`A → B` means A imports B. Components must not import from `store/sagas/` or `store/gameSlice` directly. Sagas must not import from `components/`.
 
 ---
 
