@@ -1,4 +1,4 @@
-# Tic-Tac-Toe Bot
+# xo-agent
 
 A browser-based Tic-Tac-Toe game against an LLM agent. The player moves through the web interface; the agent runs on the server using LangGraph and responds via WebSocket in real time.
 
